@@ -50,6 +50,7 @@ jobs:
           git diff --exit-code -- calcit.cirru
           calcit --check-only --all-defs
           calcit fix --workflow strict --verify --format json
+          calcit test --tag unit --require-match
           calcit --check-only --ns app.container --ns app.config --ns app.main --ns app.schema --ns app.updater --summary-only --format json
       - name: Select frontend CDN path
         id: asset-path
