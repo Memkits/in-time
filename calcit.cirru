@@ -244,7 +244,7 @@
                 _ $ raise |Unknown-operation
               raise |Expected-Timeline-Event
           :examples $ []
-          :schema $ quote $ Fn Input (-> Unit) (:generics Input) (:features :io :state)
+          :schema $ quote $ Fn Input (-> Unit) (:generics Input) (:features :io :state) (:open :decode)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             whenFontsReady $ fn () (render-app!) (watchViewport on-viewport-change!)
@@ -336,7 +336,18 @@
                 _ _ $ raise |Expected-RangeState
               decode-map-as raw 'app.schema/RangeState
           :examples $ []
-          :schema $ quote $ Fn Input (-> RangeState) (:generics Input)
+          :schema $ quote $ Fn Input (-> RangeState) (:generics Input) (:open :decode)
+          :tests $ [] $ %{} 'TestEntry (:name |legacy-and-nominal)
+            :code $ quote $ let
+                expected-range $ RangeState :from 3 :to 8
+                rejected? $ ref false
+              assert= expected-range $ normalize-range expected-range
+              assert= expected-range $ normalize-range $ {} (:from 3) (:to 8)
+              try
+                normalize-range $ SelectionState :selected None
+                fn (_) (reset! rejected? true)
+              assert= @rejected? true
+            :tags $ #{} :unit
         'normalize-selection $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-selection (raw)
             if (struct? raw)
@@ -349,7 +360,20 @@
                   (:some selected)
                     if (nil? selected) None $ Some $ decode-map-as selected String
           :examples $ []
-          :schema $ quote $ Fn Input (-> SelectionState) (:generics Input)
+          :schema $ quote $ Fn Input (-> SelectionState) (:generics Input) (:open :decode)
+          :tests $ [] $ %{} 'TestEntry (:name |legacy-and-nominal)
+            :code $ quote $ let
+                selected $ SelectionState :selected $ Some |sample
+                empty-state $ SelectionState :selected None
+                rejected? $ ref false
+              assert= selected $ normalize-selection selected
+              assert= selected $ normalize-selection $ {} (:selected |sample)
+              assert= empty-state $ normalize-selection $ {} (:selected nil)
+              try
+                normalize-selection $ RangeState :from 3 :to 8
+                fn (_) (reset! rejected? true)
+              assert= @rejected? true
+            :tags $ #{} :unit
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             Store :tab :drafts :x 0 :states $ {}
