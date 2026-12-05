@@ -8,7 +8,7 @@ Previews http://repo.memkits.org/in-time/ .
 
 ### 使用者影响
 
-本地开发使用正式 Calcit CLI 和 `@calcit/procs` **0.58.2**。升级后请重新安装依赖、构建并刷新。历史日期数据、时间范围计算、记录高亮和页面布局保持原行为。应用内部的时间轴事件只传递范围或选中项，更新器按类型定位原状态路径。
+本地开发使用正式 Calcit CLI 和 `@calcit/procs` **0.60.1**。升级后请重新安装依赖、构建并刷新。历史日期数据、时间范围计算、记录高亮和页面布局保持原行为。应用内部的时间轴事件只传递范围或选中项，更新器按类型定位原状态路径。
 
 应用使用具名 `Store` 和 `Op`，`TimelineState` union 区分日期范围和记录选择。Phlox 的匿名游标事件在渲染边界解码，旧状态 Map 在入口检查字段。两个旧状态解码和 Phlox 事件适配入口明确标注为开放边界。正式依赖图使用 Phlox 0.13.5、Touch Control 0.0.51、JS FFI 0.2.31 和 Pointed Prompt 0.0.38。
 
@@ -18,7 +18,7 @@ Previews http://repo.memkits.org/in-time/ .
 
 Workflow https://github.com/mvc-works/phlox-workflow
 
-Use paired formal Calcit/procs 0.58.2, Node.js 24 and Yarn 4.18.0 with canonical
+Use paired formal Calcit/procs 0.60.1, Node.js 24 and Yarn 4.18.0 with canonical
 `calcit.cirru` / `deps.cirru`. Run `caps --ci --strict`, `yarn install --immutable`,
 then `yarn dev` or `yarn build`. Development compiles once before starting Vite.
 Run `yarn watch` in another terminal for live compilation;
@@ -35,7 +35,7 @@ PRs only check and build. Original server `dist/*` and destination remain.
 CI keeps canonical formatting, strict entry/public contracts and real builds,
 without extra upload checkers; two focused tests protect legacy state decoding.
 
-CI 保留工具链一致性、规范格式和五个业务 namespace 公开定义检查，并检查全部定义及完整 strict workflow。同一 PR/生产队列使用 `queue: max`；上传前确认提交仍是当前 main，过期提交同时跳过 COS 和服务器同步。原生产/服务器路径不变。编译直接使用默认 JS 入口 `calcit`，监听使用 `calcit -w`。CLI/npm 精确配对正式 0.58.2，并保留 Linux CI。
+CI 保留工具链一致性、规范格式和五个业务 namespace 公开定义检查，并检查全部定义及完整 strict workflow。同一 PR/生产队列使用 `queue: max`；上传前确认提交仍是当前 main，过期提交同时跳过 COS 和服务器同步。原生产/服务器路径不变。编译直接使用默认 JS 入口 `calcit`，监听使用 `calcit -w`。CLI/npm 精确配对正式 0.60.1，并保留 Linux CI。
 PR不上传或部署，仅保留相对路径的同一次构建artifact供本地验收；不能把PR构建通过当作COS上传成功。生产继续使用绝对CDN路径。
 
 此前浏览器验收基于旧版本；0.53.0 升级未重新执行页面交互验收。
