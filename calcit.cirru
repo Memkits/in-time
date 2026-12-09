@@ -163,9 +163,10 @@
         'db $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def db
             map
-              :times $ decode-map-as
-                parse-cirru-edn $ inline |data/times.cirru
-                , 'app.schema/TimelineSource
+              :times $ match
+                try-parse-cirru-edn-as (inline |data/times.cirru) app.schema/TimelineSource
+                (:ok timeline) timeline
+                (:err message) (raise message)
               fn (record)
                 schema/TimeRecord :name (:name record) :kind (:kind record) :from
                   time->number $ :from record
