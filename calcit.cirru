@@ -36,10 +36,12 @@
           :code $ quote $ defcomp comp-container (store)
             let
                 states $ :states store
-                state $ schema/normalize-range $ .unwrap-or (get states :data)
-                  schema/RangeState :from
-                    - now-time $ * 1000 a-year
-                    , :to now-time
+                state $ match (get states :data)
+                  (:some raw) (schema/normalize-range raw)
+                  (:none)
+                    schema/RangeState :from
+                      - now-time $ * 1000 a-year
+                      , :to now-time
                 current-records $ -> db $ filter
                   fn (record)
                     and
@@ -51,12 +53,14 @@
                   negate $ * 0.5 $ decode-map-as (browser/viewportHeight) 'Number
                 comp-records
                   let
-                      record-states $ decode-map-as (>> states :records) (Map Tag Dynamic)
-                    schema/normalize-selection $ .unwrap-or (get record-states :data) (schema/SelectionState :selected None)
+                      record-states $ >> states :records
+                    match (get record-states :data)
+                      (:some raw) (schema/normalize-selection raw)
+                      (:none) (schema/SelectionState :selected None)
                   , current-records (:from state) (:to state)
                 comp-controls states state
           :examples $ []
-          :schema $ quote $ Fn schema/Store (-> phlox.schema/PhloxElement) (:features :io :js-ffi)
+          :schema $ quote $ Fn schema/Store (-> phlox.schema/PhloxElement) (:features :io :js-ffi :state)
         'comp-controls $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-controls (states state)
             container
@@ -83,9 +87,12 @@
                   :round? true
                   :max $ :to state
                   :position $ [] 80 60
-                  :on-change $ fn (v d!)
-                    d! $ schema/Op :timeline-state $ assoc state :from (decode-map-as v 'Number)
-                    , &unit
+                  :on-change $ on-fn $ fn (v d!)
+                    match (phlox-util/val->number v)
+                      (:some n)
+                        d! :timeline-state $ {} (:from n)
+                          :to $ :to state
+                      (:none) &unit
               comp-slider (>> states :to)
                 {} (:title |To)
                   :value $ :to state
@@ -93,11 +100,15 @@
                   :round? true
                   :max now-time
                   :position $ [] 240 60
-                  :on-change $ fn (v d!)
-                    d! $ schema/Op :timeline-state $ assoc state :to (decode-map-as v 'Number)
-                    , &unit
+                  :on-change $ on-fn $ fn (v d!)
+                    match (phlox-util/val->number v)
+                      (:some n)
+                        d! :timeline-state $ {}
+                          :from $ :from state
+                          :to n
+                      (:none) &unit
           :examples $ []
-          :schema $ quote $ Fn (Map Tag StateValue) schema/RangeState (-> phlox.schema/PhloxElement) (:generics StateValue) (:features :js-ffi)
+          :schema $ quote $ Fn (Map PhloxChildKey PhloxPropValue) schema/RangeState (-> phlox.schema/PhloxElement) (:features :io :js-ffi :state)
         'comp-records $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-records (state current-records from to)
             let
@@ -128,17 +139,17 @@
                             (:some selected)
                               = (:name record) selected
                             (:none) false
-                        [] idx $ create-list :container ({})
+                        child-pair idx $ create-list :container ({})
                           .concat
                             if selected?
-                              [] $ [] 0 $ rect
+                              [] $ child-pair 0 $ rect
                                 {}
                                   :position $ [] (- x1 100) (+ 6 y)
                                   :size $ [] 600 2
                                   :fill $ hslx 0 0 10
                               []
                             []
-                              [] 1 $ rect $ {}
+                              child-pair 1 $ rect $ {}
                                 :position $ [] x1 y
                                 :size $ [] (- x2 x1)
                                   match (:kind record) (:person 10) (:dynasty 12) (_ 8)
@@ -147,19 +158,18 @@
                                   :dynasty $ hslx 100 80 30
                                   _ $ hslx 0 0 40
                                 :on $ {} $ :pointertap
-                                  fn (e d!)
+                                  on-fn $ fn (e d!)
                                     println $ assoc state :selected $ Some (:name record)
-                                    d! $ schema/Op :timeline-state $ assoc state :selected
-                                      Some $ :name record
+                                    d! :timeline-state $ {} $ :selected (:name record)
                                     , &unit
-                              [] 2 $ text $ {}
+                              child-pair 2 $ text $ {}
                                 :text $ str (:name record) "| " (format-time t1) |~ $ format-time t2
                                 :position $ [] (- x1 20) (+ y 1)
                                 :style $ {}
                                   :fill $ hslx 0 0 70
                                   :font-size 8
           :examples $ []
-          :schema $ quote $ Fn schema/SelectionState (List schema/TimeRecord) Number Number (-> phlox.schema/PhloxElement) (:features :io :js-ffi)
+          :schema $ quote $ Fn schema/SelectionState (List schema/TimeRecord) Number Number (-> phlox.schema/PhloxElement) (:features :io :js-ffi :state)
         'db $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def db
             map
@@ -202,11 +212,12 @@
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.container
           :require
-            phlox.core :refer $ defcomp >> hslx rect text container path-graphics create-list
-            phlox.schema :refer $ PathOp
+            phlox.core :refer $ defcomp >> hslx rect text container path-graphics create-list child-pair on-fn
+            phlox.schema :refer $ PathOp PhloxChildKey PhloxPropValue
             phlox.comp.slider :refer $ comp-slider
             app.schema :as schema
             |../entry/browser.mjs :as browser
+            phlox.util :as phlox-util
     'app.main $ %{} 'FileEntry
       :defs $ {}
         '*store $ %{} 'CodeEntry (:doc |)
@@ -228,27 +239,59 @@
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'dispatch-phlox! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn dispatch-phlox! (raw)
-            if (enum? raw)
-              dispatch! $ match raw
-                (:add-x) (app.schema/Op :add-x)
-                (:tab tab)
-                  app.schema/Op :tab $ decode-map-as tab 'Tag
-                (:states cursor data)
-                  app.schema/Op :states
-                    decode-map-as cursor $ List app.schema/CursorKey
-                    decode-map-as data app.schema/SliderState
-                (:timeline-state state)
-                  app.schema/Op :timeline-state $ decode-map-as state app.schema/TimelineState
-                (:hydrate-storage data)
-                  app.schema/Op :hydrate-storage $ decode-map-as data app.schema/Store
-                _ $ raise |Unknown-operation
-              raise |Expected-Timeline-Event
+          :code $ quote $ defn dispatch-phlox! (op)
+            match op
+              (:states cursor data-opt)
+                match data-opt
+                  (:some data)
+                    dispatch! $ app.schema/Op :states cursor data
+                  (:none) &unit
+              (:op op-tag data-opt)
+                match op-tag
+                  :add-x $ dispatch! $ app.schema/Op :add-x
+                  :tab $ match data-opt
+                    (:some data)
+                      match (phlox-util/val->tag data)
+                        (:some tab)
+                          dispatch! $ app.schema/Op :tab tab
+                        (:none) (raise |Expected-Tag)
+                    (:none) (raise |Expected-Tag)
+                  :timeline-state $ match data-opt
+                    (:some data)
+                      match (phlox-util/val->map data)
+                        (:some m)
+                          if (contains? m :selected)
+                            dispatch! $ app.schema/Op :timeline-state $ app.schema/normalize-selection m
+                            dispatch! $ app.schema/Op :timeline-state $ app.schema/normalize-range m
+                        (:none) (raise |Expected-TimelineState)
+                    (:none) (raise |Expected-TimelineState)
+                  :hydrate-storage $ match data-opt
+                    (:some data)
+                      match (phlox-util/val->map data)
+                        (:some m)
+                          let
+                              tab $ .unwrap-or (phlox-util/prop-tag m :tab) (:tab @*store)
+                              x $ .unwrap-or (phlox-util/prop-number m :x) (:x @*store)
+                              states $ .unwrap-or (phlox-util/prop-map m :states) (:states @*store)
+                            dispatch! $ app.schema/Op :hydrate-storage $ app.schema/Store :tab tab :x x :states states
+                        (:none) (raise |Expected-Store)
+                    (:none) (raise |Expected-Store)
+                  _ $ raise |Unknown-operation
           :examples $ []
-          :schema $ quote $ Fn Input (-> Unit) (:generics Input) (:features :io :state) (:open :decode)
+          :schema $ quote $ Fn phlox-schema/PhloxOp (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
-            whenFontsReady $ fn () (render-app!) (watchViewport on-viewport-change!)
+            let
+                when-fonts-ready! $ js-cast whenFontsReady $ Fn
+                  Fn (-> Unit) (:features :io :js-ffi :state)
+                  -> Unit
+                watch-viewport! $ js-cast watchViewport $ Fn
+                  Fn (-> Unit) (:features :io :js-ffi :state)
+                  -> Unit
+              when-fonts-ready! $ fn ()
+                hint-fn $ Fn (-> Unit) (:features :io :js-ffi :state)
+                render-app!
+                watch-viewport! on-viewport-change!
             add-watch! *store :change $ fn (s p)
               hint-fn $ Fn schema/Store schema/Store $ -> Unit
               render-app!
@@ -264,7 +307,11 @@
             add-watch! *store :change $ fn (s p)
               hint-fn $ Fn schema/Store schema/Store $ -> Unit
               render-app!
-            watchViewport on-viewport-change!
+            let
+                watch-viewport! $ js-cast watchViewport $ Fn
+                  Fn (-> Unit) (:features :io :js-ffi :state)
+                  -> Unit
+              watch-viewport! on-viewport-change!
             render! (comp-container @*store) dispatch-phlox! $ {} $ :swap? true
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -282,6 +329,8 @@
             app.config :refer $ dev?
             app.updater :refer $ updater
             |../entry/browser.mjs :refer $ whenFontsReady watchViewport
+            phlox.schema :as phlox-schema
+            phlox.util :as phlox-util
     'app.schema $ %{} 'FileEntry
       :defs $ {}
         'CursorKey $ %{} 'CodeEntry (:doc |)
@@ -290,7 +339,7 @@
           :schema $ quote UnionDef
         'Op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defenum Op (:add-x) (:tab Tag)
-            :states (List app.schema/CursorKey) SliderState
+            :states (List phlox.schema/PhloxChildKey) phlox.schema/PhloxPropValue
             :timeline-state TimelineState
             :hydrate-storage Store
           :examples $ []
@@ -314,7 +363,7 @@
           :schema $ quote StructDef
         'Store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct Store (:tab Tag) (:x Number)
-            :states $ Map Tag Dynamic
+            :states $ Map phlox.schema/PhloxChildKey phlox.schema/PhloxPropValue
           :examples $ []
           :schema $ quote StructDef
         'TimeRecord $ %{} 'CodeEntry (:doc |)
@@ -393,19 +442,51 @@
                   assoc store :x $ if (> x 10) 0 $ + x 1
               (:tab tab) (assoc store :tab tab)
               (:states cursor data)
-                assoc store :states $ decode-map-as
-                  assoc-in (:states store) (conj cursor :data) (&struct:to-map data)
-                  Map Tag Dynamic
+                assoc store :states $ phlox-cursor/assoc-state-path (:states store) (conj cursor :data) data
               (:timeline-state state)
-                let
-                    path $ match state
-                      (app.schema/RangeState _) ([] :data)
-                      (app.schema/SelectionState _) ([] :records :data)
-                  assoc store :states $ decode-map-as
-                    assoc-in (:states store) path state
-                    Map Tag Dynamic
+                match state
+                  (app.schema/RangeState s)
+                    assoc store :states $ phlox-cursor/assoc-state-path (:states store) ([] :data)
+                      {}
+                        :from $ :from s
+                        :to $ :to s
+                  (app.schema/SelectionState s)
+                    let
+                        payload $ match (:selected s)
+                          (:some name)
+                            {} $ :selected name
+                          (:none) ({})
+                      assoc store :states $ phlox-cursor/assoc-state-path (:states store) ([] :records :data) payload
               (:hydrate-storage data) data
           :examples $ []
           :schema $ quote $ Fn app.schema/Store app.schema/Op String Number (-> app.schema/Store)
+          :tests $ [] $ %{} 'TestEntry (:name |timeline-state-and-states-roundtrip)
+            :code $ quote $ let
+                s1 $ updater app.schema/store
+                  app.schema/Op :timeline-state $ app.schema/RangeState :from 10 :to 20
+                  , |op-1 1
+                s2 $ updater s1
+                  app.schema/Op :timeline-state $ app.schema/SelectionState :selected $ Some |Ada
+                  , |op-2 2
+                s3 $ updater s2
+                  app.schema/Op :states ([] :from)
+                    {} (:dragging? true) (:v0 10) (:x0 100)
+                  , |op-3 3
+                states $ :states s3
+                range-state $ app.schema/normalize-range $ .unwrap (get states :data)
+                records-map $ .unwrap $ phlox-util/val->map
+                  .unwrap $ get states :records
+                sel-state $ app.schema/normalize-selection $ .unwrap (get records-map :data)
+                from-map $ .unwrap $ phlox-util/val->map
+                  .unwrap $ get states :from
+                from-data $ .unwrap $ phlox-util/val->map
+                  .unwrap $ get from-map :data
+              assert= (app.schema/RangeState :from 10 :to 20) range-state
+              assert=
+                app.schema/SelectionState :selected $ Some |Ada
+                , sel-state
+              assert= (Some true) (get from-data :dragging?)
+            :tags $ #{} :unit
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.updater
+          :require (phlox.cursor :as phlox-cursor) (phlox.util :as phlox-util)
