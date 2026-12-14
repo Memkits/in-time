@@ -381,10 +381,12 @@
           :schema $ quote UnionDef
         'normalize-range $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-range (raw)
-            if (struct? raw)
-              struct-match raw (RangeState value value)
-                _ _ $ raise |Expected-RangeState
-              decode-map-as raw 'app.schema/RangeState
+            match (try-struct->map raw)
+              (:some _)
+                struct-match raw (RangeState value value)
+                  _ _ $ raise |Expected-RangeState
+              (:none)
+                decode-map-as raw $ quote app.schema/RangeState
           :examples $ []
           :schema $ quote $ Fn Input (-> RangeState) (:generics Input) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-and-nominal)
@@ -400,15 +402,17 @@
             :tags $ #{} :unit
         'normalize-selection $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-selection (raw)
-            if (struct? raw)
-              struct-match raw (SelectionState value value)
-                _ _ $ raise |Expected-SelectionState
-              let
-                  data $ decode-map-as raw $ Map Tag Dynamic
-                SelectionState :selected $ match (get data :selected)
-                  (:none) None
-                  (:some selected)
-                    if (nil? selected) None $ Some $ decode-map-as selected String
+            match (try-struct->map raw)
+              (:some _)
+                struct-match raw (SelectionState value value)
+                  _ _ $ raise |Expected-SelectionState
+              (:none)
+                let
+                    data $ decode-map-as raw $ Map Tag Dynamic
+                  SelectionState :selected $ match (get data :selected)
+                    (:none) None
+                    (:some selected)
+                      if (nil? selected) None $ Some $ decode-map-as selected String
           :examples $ []
           :schema $ quote $ Fn Input (-> SelectionState) (:generics Input) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-and-nominal)
