@@ -235,6 +235,7 @@
             reset! *store $ updater @*store op
               decode-map-as (shortid/generate) String
               decode-map-as (js/Date.now) Number
+            render-app!
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
@@ -292,9 +293,6 @@
                 hint-fn $ Fn (-> Unit) (:features :io :js-ffi :state)
                 render-app!
                 watch-viewport! on-viewport-change!
-            add-watch! *store :change $ fn (s p)
-              hint-fn $ Fn schema/Store schema/Store $ -> Unit
-              render-app!
             println "|App Started"
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -303,10 +301,7 @@
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn reload! () (println "|Code updated") (clear-phlox-caches!) (remove-watch! *store :change)
-            add-watch! *store :change $ fn (s p)
-              hint-fn $ Fn schema/Store schema/Store $ -> Unit
-              render-app!
+          :code $ quote $ defn reload! () (println "|Code updated") (clear-phlox-caches!)
             let
                 watch-viewport! $ js-cast watchViewport $ Fn
                   Fn (-> Unit) (:features :io :js-ffi :state)
