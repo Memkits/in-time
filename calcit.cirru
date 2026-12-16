@@ -174,7 +174,7 @@
           :code $ quote $ def db
             map
               :times $ match
-                try-parse-cirru-edn-as (inline |data/times.cirru) app.schema/TimelineSource
+                try-parse-cirru-edn-as (include-text |data/times.cirru) app.schema/TimelineSource
                 (:ok timeline) timeline
                 (:err message) (raise message)
               fn (record)
@@ -188,13 +188,6 @@
             decode-map-as (browser/formatDate x) 'String
           :examples $ []
           :schema $ quote $ Fn Number (-> String) (:features :js-ffi)
-        'inline $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defmacro inline (path)
-            read-file $ decode-map-as path 'String
-          :examples $ []
-          :schema $ quote $ Macro (Expr String)
-            -> $ Expr String
-            :capabilities :fs-read
         'now-time $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def now-time (read-now)
           :examples $ []
