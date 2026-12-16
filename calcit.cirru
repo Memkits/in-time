@@ -417,7 +417,7 @@
                 rejected? $ ref false
               assert= selected $ normalize-selection selected
               assert= selected $ normalize-selection $ {} (:selected |sample)
-              assert= empty-state $ normalize-selection $ {} (:selected nil)
+              assert= empty-state $ normalize-selection $ {}
               try
                 normalize-selection $ RangeState :from 3 :to 8
                 fn (_) (reset! rejected? true)
