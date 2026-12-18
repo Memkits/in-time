@@ -283,7 +283,7 @@
                   Fn (-> Unit) (:features :io :js-ffi :state)
                   -> Unit
               when-fonts-ready! $ fn ()
-                hint-fn $ Fn (-> Unit) (:features :io :js-ffi :state)
+                fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
                 render-app!
                 watch-viewport! on-viewport-change!
             println "|App Started"
