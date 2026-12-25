@@ -6,6 +6,8 @@ In time
 
 Previews http://repo.memkits.org/in-time/ .
 
+源码在线浏览：<a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Memkits/in-time" target="_blank" rel="noopener noreferrer">Calcit Viewer</a>
+
 ### 使用者影响
 
 本地开发使用正式 Calcit CLI 和 `@calcit/procs` **0.61.0**。升级后请重新安装依赖、构建并刷新。历史日期数据、时间范围计算、记录高亮和页面布局保持原行为。应用内部的时间轴事件只传递范围或选中项，更新器按类型定位原状态路径。
